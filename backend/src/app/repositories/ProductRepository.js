@@ -4,26 +4,36 @@ const Product = require("../model/Product");
 module.exports = {
   async list({ search = "", page = 1, pageSize = 10 }) {
     const offset = (Number(page) - 1) * Number(pageSize);
-    const hasSearch = (search ?? "").trim() !== "";
-    const where = hasSearch
-      ? "WHERE to_tsvector('simple', p.name) @@ plainto_tsquery('simple', $1)"
-      : "";
-    const params = hasSearch ? [search, pageSize, offset] : [pageSize, offset];
+    const raw = (search ?? "").trim();
+    const hasSearch = raw !== "";
+
+    // termo com curingas para ILIKE
+    const term = `%${raw}%`;
+
+    const where = hasSearch ? "WHERE (p.name ILIKE $1 OR p.sku ILIKE $1)" : "";
+
+    // quando há busca: $1 = term, $2 = limit, $3 = offset
+    // sem busca:       $1 = limit, $2 = offset
+    const params = hasSearch ? [term, pageSize, offset] : [pageSize, offset];
 
     const sqlList = `
-      SELECT p.*, c.name AS category_name, s.name AS supplier_name
-      FROM product p
-      LEFT JOIN category c ON c.id = p.category_id
-      LEFT JOIN supplier s ON s.id = p.supplier_id
-      ${where}
-      ORDER BY p.created_at DESC
-      LIMIT $${hasSearch ? 2 : 1} OFFSET $${hasSearch ? 3 : 2};
-    `;
-    const sqlCount = `SELECT COUNT(*) FROM product p ${where};`;
+    SELECT p.*, c.name AS category_name, s.name AS supplier_name
+    FROM product p
+    LEFT JOIN category c ON c.id = p.category_id
+    LEFT JOIN supplier s ON s.id = p.supplier_id
+    ${where}
+    ORDER BY p.created_at DESC
+    LIMIT $${hasSearch ? 2 : 1} OFFSET $${hasSearch ? 3 : 2};
+  `;
+
+    const sqlCount = `
+    SELECT COUNT(*) FROM product p
+    ${hasSearch ? "WHERE (p.name ILIKE $1 OR p.sku ILIKE $1)" : ""};
+  `;
 
     const [list, count] = await Promise.all([
       pool.query(sqlList, params),
-      pool.query(sqlCount, hasSearch ? [search] : []),
+      pool.query(sqlCount, hasSearch ? [term] : []),
     ]);
 
     return {
