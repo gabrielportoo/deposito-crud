@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "../pages/Auth/Login";
 import Dashboard from "../pages/Dashboard";
 import Products from "../pages/Products";
+import Categories from "../pages/Categories";
+import Suppliers from "../pages/Suppliers";
 import Header from "../shared/components/header/header";
 
 function PrivateRoute({ children }) {
@@ -29,6 +31,24 @@ export default function AppRoutes() {
             <PrivateRoute>
               <Header />
               <Products />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/categories"
+          element={
+            <PrivateRoute>
+              <Header />
+              <Categories />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/suppliers"
+          element={
+            <PrivateRoute>
+              <Header />
+              <Suppliers />
             </PrivateRoute>
           }
         />
